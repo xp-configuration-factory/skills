@@ -49,7 +49,8 @@ stage 5.
 
 ```bash
 # on migrate-to-v2, checked out in stage 0
-# edit upbound.yaml: apiVersion, each dependency version from the plan, apiDependencies if listed
+# edit upbound.yaml: apiVersion, spec.crossplane.version (>=v2.0.0-0), each dependency version
+# from the plan, apiDependencies if listed
 up dep update-cache
 up project build
 ```
