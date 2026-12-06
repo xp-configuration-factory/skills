@@ -29,7 +29,8 @@ syntax in the charter's file for the test language (Phase 1).
 
 - Writing or changing an `E2ETest`: Phase 4.
 - Planning or executing a test refactor: [refactoring.md](references/refactoring.md) (plan into
-  `.agents/tasks/REFACTOR_TESTS.md` without executing, then one item per run).
+  `.agents/tasks/REFACTOR_TESTS.md` without executing, then one item per run), or rewriting tests
+  in another language (same file, "Porting tests between languages").
 - Not here: building the package or running the whole suite as a gate, except Phase 6
   (`verify-configuration`); running E2E tests (`e2e-test-configuration`); implementing
   composition features (`author-composition`).
@@ -149,6 +150,8 @@ Five things make an assertion bite:
   Python and Go and as the `apiVersion` string in YAML. Assert `providerConfigRef` and
   `managementPolicies` only where the project's spec or API sets them (whether a render keeps
   a value equal to the model default depends on the language and SDK; see the language file).
+  Porting a KCL test to Go drops the defaults its models applied unless you set them again:
+  [refactoring.md](references/refactoring.md#porting-tests-between-languages).
 
 ### Asserting absence
 
