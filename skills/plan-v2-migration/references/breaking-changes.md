@@ -25,7 +25,7 @@ composed resource are `control-plane-project-charter` §5; this file maps v1 ont
 
 | Area | v1 | v2 | Section |
 |---|---|---|---|
-| `upbound.yaml` | `meta.dev.upbound.io/v1alpha1` | `meta.dev.upbound.io/v2alpha1` | [Project file](#project-file) |
+| `upbound.yaml` | `meta.dev.upbound.io/v1alpha1`, usually no Crossplane constraint | `meta.dev.upbound.io/v2alpha1`, `spec.crossplane.version: '>=v2.0.0-0'` | [Project file](#project-file) |
 | XRD `apiVersion` | `apiextensions.crossplane.io/v1` | `apiextensions.crossplane.io/v2` | [XRD](#xrd) |
 | XRD `spec.scope` | absent (= `LegacyCluster`) | `Namespaced` | [XRD](#xrd) |
 | `claimNames`, `connectionSecretKeys`, `defaultCompositeDeletePolicy` | allowed | removed | [XRD](#xrd) |
@@ -47,7 +47,21 @@ Rolling out to a control plane where the v1 API is installed is a separate probl
 ```yaml
 apiVersion: meta.dev.upbound.io/v2alpha1   # was v1alpha1
 kind: Project
+spec:
+  crossplane:
+    version: '>=v2.0.0-0'                  # new: usually absent in a v1 project
 ```
+
+`spec.crossplane.version` is a semver range that the package carries as the Crossplane
+version it supports. A control plane whose Crossplane version is outside the range doesn't
+install the package: the revision is unhealthy with `incompatible Crossplane version`. A v1
+project usually has no such field, so a migrated package that omits it installs on a v1 control
+plane and fails there.
+End the lower bound with `-0`: Upbound's Crossplane builds are versioned `v2.x.y-up.N`, and a
+range without a pre-release part (`>=v2.0.0`) doesn't match them. It is a constraint on
+Crossplane itself, unlike `dependsOn` (constraints on other packages) and `apiDependencies`
+(API models for code generation). Keep a constraint the project already has if it also excludes
+v1.
 
 The schema is otherwise the same (`v2alpha1` adds `spec.paths.operations`); `up` converts
 between the two. Provider dependencies move to releases that serve the `.m.` groups

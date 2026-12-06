@@ -23,6 +23,8 @@ kind: Project
 metadata:
   name: {project-name}
 spec:
+  crossplane:
+    version: '>=v2.0.0-0'
   dependsOn:
     - apiVersion: pkg.crossplane.io/v1
       kind: Function
@@ -36,6 +38,12 @@ spec:
   repository: xpkg.upbound.io/{org}/{project-name}
   source: github.com/{org}/{project-name}
 ```
+
+`spec.crossplane.version` is a semver range of the Crossplane versions the package installs on; a control plane
+outside the range refuses it (`incompatible Crossplane version`). `up project init` doesn't write
+it, so add it to a v2 project: without it the package installs on a v1 control plane. The `-0`
+makes the range match Upbound's builds (`v2.x.y-up.N`), which `>=v2.0.0` doesn't. It is not
+`dependsOn` (other packages) and not `apiDependencies` (API models).
 
 ### Provider dependency
 
