@@ -143,7 +143,7 @@ spec:
 
 ## E2E test (real example)
 
-One `E2ETest` document per file. It tracks a channel with no pinned version, waits for `Ready`,
+One `E2ETest` document per file. It pins the Crossplane v2 release it runs on, waits for `Ready`,
 sizes the timeout to a real EKS cluster, and creates the `ClusterProviderConfig` every composed
 resource defaults to.
 
@@ -155,8 +155,9 @@ metadata:
   name: controlplane-with-backup
 spec:
   crossplane:
+    version: 2.0.2-up.5        # the v2 release this is tested on
     autoUpgrade:
-      channel: Stable          # channel only - no pinned version
+      channel: None            # nothing moves the pinned version
   defaultConditions:
   - Ready
   timeoutSeconds: 3600         # sized to EKS provisioning + UXP install

@@ -42,7 +42,7 @@ plane and waits for conditions.
 | Field | Meaning | Unset |
 |---|---|---|
 | `metadata.name` | test name; the control plane is `<project>-uptest-<name>` by default | every scaffold except YAML (`basic-e2e-test`) leaves `""`: set it |
-| `spec.crossplane` | `autoUpgrade.channel: Stable\|Rapid` (no pinned version), or a deliberately pinned *current* `version`. A local control plane ignores the channel | latest matching version; the Go scaffold omits the block |
+| `spec.crossplane` | **pin the release the test runs on**: `version` (a v2 release in UXP format, e.g. `2.0.2-up.5`) with `autoUpgrade.channel: None`, so nothing moves it. A channel alone (`Stable\|Rapid`) follows whatever the channel serves, so "tested on v2" holds only while it serves v2: name it only with a comment saying why. A local control plane ignores the channel | the latest version matching the project's Crossplane constraint on a Space, the latest stable UXP locally; the Go scaffold omits the block |
 | `spec.defaultConditions` | condition **types** every manifest must reach (below) | scaffolds set `["Ready"]` |
 | `spec.manifests` | resources under test, ≥1, usually the XR. The only objects asserted | — |
 | `spec.extraResources` | Namespace, credential Secret, ProviderConfig: applied after the package is ready, **never asserted** | — |
@@ -205,8 +205,10 @@ func main() {
 		Kind:       ptr.To(metav1alpha1.E2ETestKindE2ETest),
 		Metadata:   &metav1.ObjectMeta{Name: ptr.To("<n>")},
 		Spec: &metav1alpha1.E2ETestSpec{
-			Crossplane: &metav1alpha1.E2ETestSpecCrossplane{AutoUpgrade: &metav1alpha1.E2ETestSpecCrossplaneAutoUpgrade{
-				Channel: ptr.To(metav1alpha1.E2ETestSpecCrossplaneAutoUpgradeChannelStable)}},
+			Crossplane: &metav1alpha1.E2ETestSpecCrossplane{
+				Version: ptr.To("2.0.2-up.5"), // the v2 release this is tested on
+				AutoUpgrade: &metav1alpha1.E2ETestSpecCrossplaneAutoUpgrade{
+					Channel: ptr.To(metav1alpha1.E2ETestSpecCrossplaneAutoUpgradeChannelNone)}},
 			DefaultConditions:     &[]string{"Ready"}, // condition types, never expressions
 			Manifests:             &manifests,
 			ExtraResources:        &extra,
