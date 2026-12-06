@@ -32,6 +32,7 @@ composed resource are `control-plane-project-charter` §5; this file maps v1 ont
 | `defaultCompositeDeletePolicy` | allowed | accepted, deprecated | [XRD](#xrd) |
 | XR Kind (`XNetwork`) | X prefix by convention | unchanged by default | [Kind and the X prefix](#kind-and-the-x-prefix) |
 | Managed resource `apiVersion` | `ec2.aws.upbound.io/v1beta1` | `ec2.aws.m.upbound.io/v1beta1` | [Provider API groups](#provider-api-groups) |
+| A `Usage`'s `of`/`by`, RBAC rules, example `ProviderConfig`s, dashboards | name the legacy group | name the `.m.` group | [References to a legacy kind](#references-to-a-legacy-kind) |
 | `deletionPolicy` | `Delete` / `Orphan` | no such field | [deletionPolicy](#deletionpolicy) |
 | `providerConfigRef` | `{name: default}` → cluster-scoped `ProviderConfig` | omitted, or a `kind` naming an object that exists | [providerConfigRef](#providerconfigref) |
 | Secret references | `name` + `namespace` | no `namespace`: the resource's own | [Secret references](#secret-references) |
@@ -159,6 +160,52 @@ Managed resources move to the `.m.` groups (`.m.` = modern; `control-plane-proje
 | Python | `models.io.upbound.aws.ec2.vpc` → `models.io.upbound.m.aws.ec2.vpc` |
 | Go | `dev.upbound.io/models/io/upbound/aws/ec2/v1beta1` → `dev.upbound.io/models/io/upbound/m/aws/ec2/v1beta1` |
 | go-templating, YAML | the `apiVersion` string itself |
+
+### References to a legacy kind
+
+The group is written in more places than the managed resources a function composes. Each of
+these names a legacy kind and moves with the resource it refers to:
+
+| Reference | Where | Legacy value |
+|---|---|---|
+| `Usage` `spec.of` / `spec.by`: `apiVersion` and `kind` | composed by a function, or in an example | `helm.crossplane.io/v1beta1` `Release` |
+| a `Usage`'s `resourceSelector` | beside its `apiVersion` and `kind` | `helm.crossplane.io/v1beta1` `Release`: the selector lists that kind |
+| RBAC `rules[].apiGroups` | a `Role` or `ClusterRole` in the project | `helm.crossplane.io` |
+| a `ProviderConfig` | `examples/` | `gcp.upbound.io/v1beta1`: cluster-scoped |
+| dashboard queries, variables and alert rules over provider metrics | example data | `ec2.aws.upbound.io` as a label value |
+
+A legacy value in one of these matches nothing, and nothing fails at build time: schema
+validation accepts any `apiVersion` string. A `Usage` whose `by` names `helm.crossplane.io/v1beta1`
+`Release` looks up a legacy Release that the migrated composition no longer creates. The Usage
+never becomes `Available` (a `cannot get using` event), and when the Usage is composed, a `by`
+that isn't found at deletion counts as already gone: the deletion ordering the Usage provided
+stops.
+
+```yaml
+spec:
+  of:
+    apiVersion: eks.aws.m.upbound.io/v1beta1
+    kind: Cluster
+    resourceRef: {name: cluster}
+  by:
+    apiVersion: helm.crossplane.io/v1beta1      # v1: becomes helm.m.crossplane.io/v1beta1
+    kind: Release
+    resourceRef: {name: release}
+```
+
+- **A test that asserts the legacy value is the defect, not the proof.** Change the expectation
+  with the code, in the function's unit test and in the composition test, and take the `.m.`
+  group from the provider's CRD, not from the v1 value.
+- **An example `ProviderConfig` follows the `providerConfigRef` that selects it**
+  ([providerConfigRef](#providerconfigref)): a `ClusterProviderConfig` when the resources
+  reference that kind, a namespaced `ProviderConfig` with `metadata.namespace` when they
+  reference `ProviderConfig`. Take its fields from the provider's `.m.` CRD, not from the v1
+  example.
+- **A provider outside the Upbound families** (for example a Grafana provider) gets `.m.` groups
+  only from the release that adds them: its older releases have none, and there is nothing to
+  move to until the dependency does (`plan-v2-migration` Phase 3).
+- **Find them all with one grep**, `plan-v2-migration` Phase 4's legacy-group grep over
+  `apis/ examples/ functions/ tests/`: it names no kind, so it also finds the references.
 
 ## deletionPolicy
 

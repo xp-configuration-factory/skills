@@ -111,7 +111,10 @@ up test run "tests/test-*"
 
 1. Hand the [verification brief](#verification-brief) to a sub-agent: the build and every
    composition test.
-2. Render one example and read it:
+2. Run `plan-v2-migration` Phase 4's legacy-group grep over `apis/ examples/ functions/ tests/`:
+   it finds nothing (a `Usage`'s `of`/`by`, example `ProviderConfig`s and dashboards included).
+   A test that asserts a legacy value is a hit to fix, not a pass. Then render one example and
+   read it:
 
    ```bash
    up composition render apis/<r>/composition.yaml examples/<example>.yaml --xrd apis/<r>/definition.yaml
