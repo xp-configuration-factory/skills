@@ -56,6 +56,8 @@ Tick each item (`[x]`) when it is done. `execute-v2-migration` resumes at the fi
 - [ ] [`compositionSelector` | `compositionRef` | …] under `spec.crossplane`
 - [ ] [Remove `writeConnectionSecretToRef`]
 - [ ] [Claim example] becomes an XR of `[Kind]`
+- [ ] [`ProviderConfig` or other object naming a legacy group] move it
+      ([References to a legacy kind](breaking-changes.md#references-to-a-legacy-kind))
 
 ## Stage 5: Tests, then functions
 
@@ -89,6 +91,8 @@ against the unmigrated function, then migrate the function until they pass.
 ## Stage 7: Verification
 
 - [ ] `verify-configuration`: `up project build` and every composition test pass
+- [ ] Phase 4's legacy-group grep over `apis/ examples/ functions/ tests/` finds nothing: a
+      `Usage`'s `of`/`by`, `ProviderConfig`s, RBAC rules and dashboards included
 - [ ] Render one example: no legacy provider group; managed resources carry `forProvider` only,
       unless the project's spec, API or models set more (charter `v2-resources.md`)
 - [ ] E2E tests (`e2e-test-configuration`): create cloud resources, so only with the user's

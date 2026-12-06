@@ -42,9 +42,10 @@ grep -rl 'kind: CompositeResourceDefinition' apis/ | xargs grep -l 'apiextension
 ```
 
 The second command lists the XRDs still on v1, filtering on the kind because Compositions are
-`apiextensions.crossplane.io/v1` in both versions. Functions can lag behind both: run Phase 4's
-first grep over `functions/` too. If nothing is v1 — `upbound.yaml`, XRDs or functions — report
-that and stop. If the project is partly migrated, plan only what is left and say so.
+`apiextensions.crossplane.io/v1` in both versions. Functions, examples and tests can lag behind
+both: run Phase 4's legacy-group grep over its whole scope too. If nothing is v1 —
+`upbound.yaml`, XRDs, or any legacy group that grep finds — report that and stop. If the
+project is partly migrated, plan only what is left and say so.
 
 ## Phase 2: Map the project
 
@@ -98,16 +99,20 @@ yq '[.spec.mode, .spec.writeConnectionSecretsToNamespace, .spec.publishConnectio
 # Examples
 yq '[.kind, .metadata.namespace, .spec.compositionSelector, .spec.compositionRef, .spec.writeConnectionSecretToRef]' examples/<file>.yaml
 
-# Functions and tests: legacy provider groups and model paths, in any language
-grep -rnE '(aws|azure|gcp)\.upbound\.io|io[./]upbound[./](aws|azure|gcp)[./]|(kubernetes|helm)\.crossplane\.io|io[./]crossplane[./](kubernetes|helm)[./]' functions/ tests/
-# ... and the fields whose v2 meaning differs
+# Everywhere a legacy provider group or model path can be written, in any language
+grep -rnE '(aws|azure|gcp)\.upbound\.io|io[./]upbound[./](aws|azure|gcp)[./]|(kubernetes|helm|grafana)\.crossplane\.io|io[./]crossplane[./](kubernetes|helm)[./]' apis/ examples/ functions/ tests/
+# Functions and tests: the fields whose v2 meaning differs
 grep -rniE 'deletionPolicy|providerConfigRef|managementPolicies|[Ss]ecretRef|namespace\s*[:=]' functions/ tests/
 grep -rniE 'connection_?details|writeConnectionSecret' functions/ tests/
 ```
 
 The first grep matches the legacy forms only (`ec2.aws.upbound.io`, Python
 `models.io.upbound.aws`, Go `io/upbound/aws/`); extend it for any other provider the project
-uses. Judge each hit of the field grep: a reference naming `default` goes, one naming another
+uses. It also finds the groups that are not composed managed resources: a `Usage`'s `of` and
+`by`, RBAC rules, example `ProviderConfig`s, dashboards. Each hit is a change to plan, and a
+test or example that asserts the legacy value is the defect, not the proof
+([References to a legacy kind](references/breaking-changes.md#references-to-a-legacy-kind)).
+Judge each hit of the field grep: a reference naming `default` goes, one naming another
 config stays, a `deletionPolicy` parameter gets mapped.
 
 ## Phase 5: Decide

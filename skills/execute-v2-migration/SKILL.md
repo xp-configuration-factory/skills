@@ -93,9 +93,11 @@ and report.
 
 ## Stage 7: Verification
 
-The build and every composition test through `verify-configuration`; then render one example
-and read it. **Checkpoint:** all composition tests pass. If not, stop: no E2E, report the
-failures, resume with `continue` after the fix.
+The build and every composition test through `verify-configuration`; then the legacy-group grep
+of `plan-v2-migration` Phase 4 over `apis/ examples/ functions/ tests/`, which must find
+nothing; then render one example and read it. **Checkpoint:** all composition tests pass and
+the grep finds nothing. If not, stop: no E2E, report the failures, resume with `continue`
+after the fix.
 
 E2E tests create cloud resources. Interactive: ask once whether to run them and on which target
 (local kind or a Space group). Unattended: do not run them unless the request that started you
