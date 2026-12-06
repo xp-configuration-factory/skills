@@ -57,7 +57,9 @@ writes it ([charter §5](../../../SKILL.md#5-crossplane-v2-what-a-composed-resou
 A typed expectation such as `ec2v1beta1.VPC{}` also carries the model's default
 `managementPolicies: ["*"]` (measured). That matches a KCL function's render, which
 materializes the same default ([`charter/v2-resources.md`](../../charter/v2-resources.md)); to
-test a function in another language from KCL, write the expectation as a plain dict.
+test a function in another language from KCL, write the expectation as a plain dict. Porting
+this test to Go drops such defaults unless you set them again (author-tests `refactoring.md`,
+"Porting tests between languages").
 
 ## E2E test
 ```kcl
