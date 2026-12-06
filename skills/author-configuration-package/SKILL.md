@@ -119,8 +119,9 @@ anything else (`control-plane-project-charter/references/charter/generators.md`)
   **Set `repository`, `source` and `maintainer` before any generator runs**: `spec.repository`
   names the embedded function in every `functionRef`
   (`control-plane-project-charter/references/charter/generators.md`). A Go module generated
-  earlier, or bundled by a template, keeps the template path; that doesn't affect the build. An
-  `upbound.yaml` and a `.gitignore` to start from:
+  earlier, or bundled by a template, keeps the template path; that doesn't affect the build.
+  Also add `spec.crossplane.version: '>=v2.0.0-0'`, which `up project init` doesn't write: it keeps
+  the package off a v1 control plane. An `upbound.yaml` and a `.gitignore` to start from:
   [templates.md](references/templates.md), sections `upbound.yaml` and `.gitignore`.
 - Templates leave `examples/example/example.yaml` (`kind: Example`, `spec: {}`), backed by no
   XRD. Delete it; the real example is the file `up example generate` writes.
