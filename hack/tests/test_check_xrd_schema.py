@@ -549,6 +549,72 @@ class CheckXrdSchemaTest(unittest.TestCase):
         assert "REVIEW:" not in output
 
     # ---------------------------------------------------------------------------
+    # status.conditions: Crossplane replaces it, so a bound there does nothing
+    # ---------------------------------------------------------------------------
+
+    def with_status(self, properties, kind=None):
+        """good.yaml with these status properties: (code, output)."""
+        doc = yaml.safe_load((FIXTURES / "good.yaml").read_text())
+        if kind:
+            doc["kind"] = kind
+        root = doc["spec"]["versions"][0]["schema"]["openAPIV3Schema"]["properties"]
+        root["status"] = {"type": "object", "properties": properties}
+        xrd = self.tmp() / "definition.yaml"
+        xrd.write_text(yaml.safe_dump(doc))
+        return run([xrd])
+
+    @staticmethod
+    def conditions():
+        """The standard conditions, written out as an XRD author would."""
+        return {
+            "type": "array", "description": "Conditions of the resource",
+            "x-kubernetes-list-type": "map", "x-kubernetes-list-map-keys": ["type"],
+            "items": {
+                "type": "object", "required": ["type", "status"],
+                "properties": {
+                    k: {"type": "string", "description": f"Condition {k}"}
+                    for k in ("type", "status", "reason", "message")
+                },
+            },
+        }
+
+    def test_the_xrs_own_conditions_need_no_bounds(self):
+        code, output = self.with_status({"conditions": self.conditions()})
+        assert code == c.EXIT_CLEAN, output
+        assert "FAIL:" not in output and "REVIEW:" not in output, output
+
+    def test_other_status_arrays_and_nested_conditions_still_need_bounds(self):
+        """Only the XR's own field is replaced, not its siblings or namesakes."""
+        code, output = self.with_status({
+            "conditions": self.conditions(),
+            "conditionsHistory": self.conditions(),
+            "network": {"type": "object", "description": "Observed network",
+                        "properties": {"conditions": self.conditions()}},
+        })
+        assert code == c.EXIT_FINDINGS, output
+        for path in ("status.conditionsHistory", "status.network.conditions"):
+            assert self.lines(output, "FAIL:   ", f"[v1alpha1].{path}: array with no maxItems"
+                              ), output
+            assert self.lines(output, "REVIEW: ", f"[v1alpha1].{path}[].reason: bare"), output
+        for own in ("status.conditions:", "status.conditions[]"):
+            assert f"[v1alpha1].{own}" not in output, output
+
+    def test_conditions_in_spec_still_need_bounds(self):
+        code, output = self.with_rules(
+            lambda s: s["properties"].update(conditions=self.conditions()))
+        assert code == c.EXIT_FINDINGS, output
+        assert self.lines(output, "FAIL:   ", "[v1alpha1].spec.conditions: array with no maxItems"
+                          ), output
+
+    def test_conditions_of_a_plain_crd_still_need_bounds(self):
+        """Nothing rewrites a CustomResourceDefinition's schema."""
+        code, output = self.with_status({"conditions": self.conditions()},
+                                        kind="CustomResourceDefinition")
+        assert code == c.EXIT_FINDINGS, output
+        assert self.lines(output, "FAIL:   ", "[v1alpha1].status.conditions: array with no maxItems"
+                          ), output
+
+    # ---------------------------------------------------------------------------
     # Enum-casing exceptions: values that mirror an upstream API verbatim
     # ---------------------------------------------------------------------------
 
