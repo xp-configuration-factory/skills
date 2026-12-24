@@ -23,6 +23,11 @@ own fields (spec.crossplane on a v2 XRD, directly in spec on a v1 or
 LegacyCluster one), and then rejects its own writes there (the composition it
 selects, the resources it composes).
 
+An XRD's own status.conditions gets no maxItems or bare-string finding:
+Crossplane replaces that field with its own schema when it builds the CRD, so a
+bound written there never reaches the API server. Other status lists, a
+`conditions` field anywhere else and a plain CRD are checked as usual.
+
 One trap sits underneath all of it: a check whose corpus is empty reports every
 schema clean. The corpus is asserted before the verdict is trusted, and
 extraction failure exits with a different code than a finding.
@@ -546,12 +551,13 @@ def cel_name(name):
 
 
 def walk(node, place, path, names, findings, review, in_status,
-         optional=False, list_path=None, xrd=False):
+         optional=False, list_path=None, xrd=False, replaced=False):
     """Collect every property name and check each node's own schema.
 
     `place` is the (file, version) being walked and `path` the field path
     inside it (`spec.x`), kept apart so an exception can be matched on each
-    without parsing the printed location back.
+    without parsing the printed location back. `replaced` says the node is in
+    the subtree Crossplane replaces, where a bound has no effect.
     """
     if not isinstance(node, dict):
         return
@@ -565,13 +571,17 @@ def walk(node, place, path, names, findings, review, in_status,
             key = f"{path}.{k}"
             child = format_where(place, key)
             names.append((k, place, key))
+            # xcrd ForCompositeResource (crd.go) copies the XRD's status
+            # properties into the CRD, then writes CompositeResourceStatusProps
+            # over them: its `conditions` has no maxItems and bare strings.
+            unbounded_ok = replaced or (xrd and key == "status.conditions")
 
             if isinstance(v, dict):
                 if not v.get("description"):
                     findings.append(("description", place, key, f"{child}: no description"))
 
                 t = v.get("type")
-                if t == "string" and not any(
+                if t == "string" and not unbounded_ok and not any(
                     x in v for x in ("enum", "pattern", "maxLength", "format")
                 ):
                     review.append(
@@ -590,7 +600,7 @@ def walk(node, place, path, names, findings, review, in_status,
                             f"{child}: array with no x-kubernetes-list-type (atomic by default: "
                             "duplicates accepted, server-side apply clobbers)",
                         ))
-                    if "maxItems" not in v:
+                    if "maxItems" not in v and not unbounded_ok:
                         findings.append((
                             "maxItems",
                             place,
@@ -627,14 +637,14 @@ def walk(node, place, path, names, findings, review, in_status,
             # defaulted field is never absent.
             walk(v, place, key, names, findings, review, in_status,
                  optional=k not in required and not (isinstance(v, dict) and "default" in v),
-                 list_path=list_path)
+                 list_path=list_path, replaced=unbounded_ok)
 
     items = node.get("items")
     if isinstance(items, dict):
         if not list_path and node.get("x-kubernetes-list-type") != "map":
             list_path = path
         walk(items, place, f"{path}[]", names, findings, review, in_status,
-             list_path=list_path)
+             list_path=list_path, replaced=replaced)
 
 
 def check(path):
