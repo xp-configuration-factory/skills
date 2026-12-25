@@ -55,6 +55,8 @@ _sanitizeLabels = lambda tags: {str:str} -> {str:str} {
 }
 
 # Typed access to the XR. A missing field is a type error here, not a runtime surprise.
+# Not for a list or map whose XRD default has entries: the model merges that default into the
+# user's value, so [] becomes the whole default. Read those from oxr.spec (pitfalls.md).
 _oxrMeta = myxrd.MyResource.metadata{**oxr.metadata}
 _oxrSpec = myxrd.MyResource.spec{**oxr.spec}
 
@@ -66,7 +68,7 @@ _config = {
     region = _oxrSpec.region
     cidrBlock = _oxrSpec.cidrBlock
     createVPC = _oxrSpec.createVPC if _oxrSpec.createVPC not in [None, Undefined] else True
-    zones = _oxrSpec.zones or []
+    zones = oxr.spec.zones or []    # raw: the XRD defaults zones to a non-empty list
     tags = _oxrSpec.tags or {}
 }
 
