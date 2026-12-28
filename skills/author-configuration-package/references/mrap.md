@@ -22,12 +22,26 @@ a wildcard prefix (`*.aws.m.upbound.io`), not a regular expression. Observed wit
   `spec.helmValues: {provider: {defaultActivations: []}}` does the same (a Space ignores it): the
   test readies only if your MRAP activates every composed kind. Otherwise a control plane proves
   only that the MRAP installs.
-- **`up dep add --api crossplane:<tag>` writes `spec.apiDependencies`** (`- type: crossplane`
-  with `crossplane: {version: <tag>}`), a list separate from `dependsOn`. It adds the MRAP models
-  for every language; the build does not need it, and nothing in `apiDependencies` ships in the
-  package. `upbound/crossplane` and `upbound/controller-manager` are container images, not
-  packages: a `dependsOn` entry for either fails `up project build` with `failed to extract
-  package layer: blob : not found` (up v0.55.0). The tag must be a UXP version in both
+- **Write the Crossplane API dependency into `upbound.yaml` by hand**, then run
+  `up project build`:
+
+  ```yaml
+  spec:
+    apiDependencies:
+    - type: crossplane
+      crossplane:
+        version: <tag>
+  ```
+
+  This works with up v0.55.0 and v0.56.0. `up dep add --api crossplane:<tag>` writes the same
+  entry with v0.55.0, but v0.56.0 exits 1 with `strict validation requires the registry to be
+  explicitly defined` and writes nothing. It refuses `k8s:<version>` too, although `--help` shows
+  both; `--api` with a CRD URL works in both versions. `apiDependencies` is a list separate from
+  `dependsOn`. The entry adds the MRAP models for every language; the build does not need it, and
+  nothing in `apiDependencies` ships in the package. `upbound/crossplane` and
+  `upbound/controller-manager` are container images, not packages: a `dependsOn` entry for either
+  fails `up project build` with `failed to extract package layer: blob : not found` (up v0.55.0
+  and v0.56.0). The tag must be a UXP version in both
   `upbound/crossplane` and `upbound/controller-manager`: `v2.1.4-up.1` worked; `v2.1.0`,
   `v2.1.3` and `v2.1.3-up.1` returned 404 (`v2.1.3-up.1` exists in `upbound/crossplane` only).
   Look the tag up; don't guess. A bare `tags/list` request is refused (401), but the registry hands out an anonymous
