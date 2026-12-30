@@ -59,7 +59,9 @@ _sanitizeLabels = lambda tags: {str:str} -> {str:str} {
 # Not for a list or map whose XRD default has entries: the model merges that default into the
 # user's value, so [] becomes the whole default. Read those from oxr.spec (pitfalls.md).
 _oxrMeta = myxrd.MyResource.metadata{**oxr.metadata}
-_oxrSpec = myxrd.MyResource.spec{**oxr.spec}
+# Without spec.crossplane: with observedResources in a test, its resourceRefs don't fit the model of
+# a namespaced XR (pitfalls.md). Read it from the untyped oxr if you ever need it.
+_oxrSpec = myxrd.MyResource.spec{**oxr.spec | {crossplane = Undefined}}
 
 # One config object for every module: fewer signatures, one place to change.
 _config = {
