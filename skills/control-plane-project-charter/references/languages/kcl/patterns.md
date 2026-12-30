@@ -56,7 +56,9 @@ _sanitizeLabels = lambda tags: {str:str} -> {str:str} {
 
 # Typed access to the XR. A missing field is a type error here, not a runtime surprise.
 _oxrMeta = myxrd.MyResource.metadata{**oxr.metadata}
-_oxrSpec = myxrd.MyResource.spec{**oxr.spec}
+# Without spec.crossplane: with observedResources in a test, its resourceRefs don't fit the model of
+# a namespaced XR (pitfalls.md). Read it from the untyped oxr if you ever need it.
+_oxrSpec = myxrd.MyResource.spec{**oxr.spec | {crossplane = Undefined}}
 
 # One config object for every module: fewer signatures, one place to change.
 _config = {
