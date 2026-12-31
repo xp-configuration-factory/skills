@@ -163,7 +163,7 @@ test_e2e = e2etest.E2ETest(
     metadata=k8s.ObjectMeta(name="e2etest-network"),
     spec=e2etest.Spec(
         crossplane=e2etest.Crossplane(                          # pin the v2 release tested on
-            version="2.0.2-up.5", autoUpgrade=e2etest.AutoUpgrade(channel="None")),
+            version="2.5.0-up.2", autoUpgrade=e2etest.AutoUpgrade(channel="None")),
         defaultConditions=["Ready"],
         extraResources=[                    # applied before the manifests, never asserted
             azure_secret,

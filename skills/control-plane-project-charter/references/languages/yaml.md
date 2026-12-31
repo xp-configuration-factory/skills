@@ -143,9 +143,9 @@ spec:
 
 ## E2E test (real example)
 
-One `E2ETest` document per file. It pins the Crossplane v2 release it runs on, waits for `Ready`,
-sizes the timeout to a real EKS cluster, and creates the `ClusterProviderConfig` every composed
-resource defaults to.
+One `E2ETest` document per file, adapted from a real test. It pins the Crossplane v2 release it
+runs on, waits for `Ready`, sizes the timeout to a real EKS cluster, and creates the
+`ClusterProviderConfig` every composed resource defaults to.
 
 ```yaml
 # tests/e2etest-controlplane/test.yaml
@@ -155,7 +155,7 @@ metadata:
   name: controlplane-with-backup
 spec:
   crossplane:
-    version: 2.0.2-up.5        # the v2 release this is tested on
+    version: 2.5.0-up.2        # the v2 release this is tested on
     autoUpgrade:
       channel: None            # nothing moves the pinned version
   defaultConditions:

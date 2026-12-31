@@ -42,7 +42,7 @@ plane and waits for conditions.
 | Field | Meaning | Unset |
 |---|---|---|
 | `metadata.name` | test name; the control plane is `<project>-uptest-<name>` by default | every scaffold except YAML (`basic-e2e-test`) leaves `""`: set it |
-| `spec.crossplane` | **pin the release the test runs on**: `version` (a v2 release in UXP format, e.g. `2.0.2-up.5`) with `autoUpgrade.channel: None`, so nothing moves it. A channel alone (`Stable\|Rapid`) follows whatever the channel serves, so "tested on v2" holds only while it serves v2: name it only with a comment saying why. A local control plane ignores the channel | the latest version matching the project's Crossplane constraint on a Space, the latest stable UXP locally; the Go scaffold omits the block |
+| `spec.crossplane` | **pin the release the test runs on**: `version` (a v2 release in UXP format, e.g. `2.5.0-up.2`) with `autoUpgrade.channel: None`, so nothing moves it. A channel alone (`Stable\|Rapid`) follows whatever the channel serves, so "tested on v2" holds only while it serves v2: name it only with a comment saying why. A local control plane ignores the channel | the latest version matching the project's Crossplane constraint on a Space, the latest stable UXP locally; the Go scaffold omits the block |
 | `spec.defaultConditions` | condition **types** every manifest must reach (below) | scaffolds set `["Ready"]` |
 | `spec.manifests` | resources under test, ≥1, usually the XR. The only objects asserted | — |
 | `spec.extraResources` | Namespace, credential Secret, ProviderConfig: applied after the package is ready, **never asserted** | — |
@@ -160,9 +160,9 @@ its fail message: keep both in every copy, since later runs read the program, no
 
 With `resourcesToItems`, the helper from the composition-test template in
 `control-plane-project-charter/references/languages/go/tests.md`, it compiles and parses
-(`✓ Parsing tests`); its spec mirrors a Go E2ETest that passed on a local control plane
-with up v0.55.0, and its `ClusterProviderConfig` entry is checked by compiling and running the program only.
-Rename the placeholders; keep the shape.
+(`✓ Parsing tests`); its spec, apart from the pinned release, mirrors a Go E2ETest that passed on a
+local control plane with up v0.55.0, and its `ClusterProviderConfig` entry is checked by compiling and running
+the program only. Rename the placeholders; keep the shape.
 
 ```go
 // Package main generates the E2ETest for <Kind>: apply the example XR, wait for Ready, delete everything.
@@ -222,7 +222,7 @@ func main() {
 		Metadata:   &metav1.ObjectMeta{Name: ptr.To("<n>")},
 		Spec: &metav1alpha1.E2ETestSpec{
 			Crossplane: &metav1alpha1.E2ETestSpecCrossplane{
-				Version: ptr.To("2.0.2-up.5"), // the v2 release this is tested on
+				Version: ptr.To("2.5.0-up.2"), // the v2 release this is tested on
 				AutoUpgrade: &metav1alpha1.E2ETestSpecCrossplaneAutoUpgrade{
 					Channel: ptr.To(metav1alpha1.E2ETestSpecCrossplaneAutoUpgradeChannelNone)}},
 			DefaultConditions:     &[]string{"Ready"}, // condition types, never expressions
