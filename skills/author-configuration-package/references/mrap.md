@@ -7,7 +7,8 @@ The skill's MRAP line states the rule.
 `kind: ManagedResourceActivationPolicy`, `apiVersion: apiextensions.crossplane.io/v1alpha1`,
 with `spec.activate:` listing MRD names (`vpcs.ec2.aws.m.upbound.io`). Its CRD is cluster-scoped
 (no `metadata.namespace`), and `spec.activate` is required with at least one entry; an entry may be
-a wildcard prefix (`*.aws.m.upbound.io`), not a regular expression. Observed with up v0.55.0:
+a wildcard prefix (`*.aws.m.upbound.io`), not a regular expression. Observed with up v0.55.0, and the
+API dependency also with v0.56.0:
 
 - **The manifest must sit under `apis/`** (any subdirectory, e.g. beside the XRD). Anywhere
   else (`policies/`, `examples/`) it is silently left out of the package.
