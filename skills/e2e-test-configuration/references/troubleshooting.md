@@ -145,7 +145,9 @@ Hand the sub-agent the table below with the brief. Its report decides what happe
 | `InvalidClientTokenId` | credential value malformed, e.g. `session_token` instead of `aws_session_token`: check the Secret's format |
 | `AccessDenied` | the credential works but lacks a permission |
 | `ProviderConfig not found` | the referenced config does not exist: wrong `kind` (a namespaced `ProviderConfig` nobody created), wrong name, or wrong API group — `control-plane-project-charter/references/charter/v2-resources.md` |
-| `SyntaxError: Expected TOKRbracket …` or `field not found in the input object` | a `defaultConditions` entry is not a condition type: a broken test, not RED |
+| `SyntaxError: Expected TOKRbracket …` | a `defaultConditions` entry is an expression, not a condition type: a broken test, not RED |
+| `field not found in the input object` on an entry other than `Ready` (the error line names it: `type == '<entry>'`) | the object has no condition of that type. Either the entry is not a condition type, such as a status path: a broken test, not RED. Or the type is right and this object doesn't have it: the function never set it, or the object isn't meant to have it and belongs in `extraResources`, where nothing is asserted |
+| `Invalid value: "False": Expected value: "True"` on a condition the composition's function sets | the function set that condition to `"False"`, which it can do on a Ready XR. Read the condition's reason and message during the run ([local.md](local.md)); don't start with the readiness of the composed resources |
 | Assert fails on the `Ready` entry (the error line names `type == 'Ready'`) | the resource never became Ready: often a missing composed resource or a selector that matches nothing; rule out credentials first. The `status: {}` in chainsaw's diff is how chainsaw prints the projection, not the resource's status: it appears on a Ready XR too. Read the conditions during the run ([local.md](local.md)) |
 | Function errors | composition code; reproduce with the composition tests |
 | Resources `Creating`, no errors | slow cloud API (normal), or an auth problem that has not surfaced yet |

@@ -116,14 +116,16 @@ If the run never got past the package install, check that before tracing any man
 `docker logs <cluster>-registry` (the umask precondition), then `kubectl get pkgrev -o wide` and `kubectl
 describe configuration`. Then use the brief in [troubleshooting.md](troubleshooting.md).
 
-### Reading a status during the run (an `E2ETest` can't assert one)
+### Reading a status during the run
 
-An `E2ETest` can't assert a status field or condition (author-tests' `e2e.md` reference). To read one, take
-it inside the one run you need anyway, and **watch rather than poll**: the delete starts about a second after
-the assert sees `Ready` (observed with up v0.55.0), so a read every few seconds misses the one moment the
-status is complete. Wait, bounded, until the XR exists, then watch that one object (`get managed -w` fails:
-`managed` is a category), bounded too. Run the wait and the watch as two separate commands: each is sized to a
-whole command's timeout, so together they would overrun it.
+An `E2ETest` asserts only that each condition type in `defaultConditions`, which can include one the
+composition's function sets on the XR, is `"True"`. It can't assert a status field, a condition's reason or
+message, or a condition status other than `"True"`. To read one of those, take it inside the one run you need
+anyway, and **watch rather than poll**: the delete starts about a second after the assert sees `Ready`
+(observed with up v0.55.0), so a read every few seconds misses the one moment the status is complete. Wait,
+bounded, until the XR exists, then watch that one object (`get managed -w` fails: `managed` is a category),
+bounded too. Run the wait and the watch as two separate commands: each is sized to a whole command's timeout,
+so together they would overrun it.
 
 ```bash
 for _ in $(seq 1 <tries>); do                       # until the XR exists, or the run ends: <tries> x ~10 s
