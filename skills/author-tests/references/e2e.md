@@ -62,16 +62,28 @@ Each entry becomes this assertion on every object in `spec.manifests` (not compo
 ```
 
 It checks one condition type for `status: "True"` and nothing else: no reason, message or field value. The
-generated model calls each entry "a string expression"; that is wrong. Observed with up v0.55.0:
+generated model calls each entry "a string expression"; that is wrong. Observed with up v0.55.0, the second row
+with v0.56.0:
 
 | Entry | Result |
 |---|---|
 | `Ready` (add `Synced` only to gate on sync) | the intended check |
+| a condition type the composition's function sets on the XR (`Assigned`, say) | checked in the same way: passes once it is `"True"`; while it is `"False"`, fails at `timeoutSeconds` with `Invalid value: "False": Expected value: "True"`, even on a Ready XR |
 | a status path or any other string without a `'` (`status.vpcId`, `status.vpcId != null`) | parses, builds and creates the control plane, then fails only after the full `timeoutSeconds`, even on a Ready XR: `field not found in the input object` |
 | a string containing `'` (`status.vpcId == 'vpc-123'`) | `SyntaxError: Expected TOKRbracket, …` at the assert step, still after the build and setup |
 
 The last two are broken tests, not RED. Nothing checks an entry when the test is parsed, so check every entry
-before a run: each bad one costs a full build, a control plane and `timeoutSeconds`.
+before a run: each bad one costs a full build, a control plane and `timeoutSeconds`. A correct type that an object
+doesn't have fails with the same `field not found in the input object`: check that the function sets it on that
+object.
+
+**List the function's own condition when an XR can be Ready without having done its job.** An XR that composes
+nothing is Ready at once, so a test with `Ready` alone passes whatever the function decided. If the function
+reports the outcome in a condition of its own, such as `Assigned`, set `defaultConditions` to `Ready` and
+`Assigned`: the second entry is the one that can fail on the behaviour.
+
+Every entry is asserted on every object in `spec.manifests`. An object that doesn't have the condition, such as
+one the XR only reads, belongs in `extraResources`, where nothing is asserted.
 
 ## The ProviderConfig the test creates
 
@@ -233,18 +245,20 @@ func fail(format string, args ...any) {
 An e2e RED is optional; what counts and when to take one: charter §3 (a mutation the control plane rejects
 counts too). Never drop the only composed resource: an XR that composes
 nothing is Ready at once (Crossplane v2.3.1). Set `timeoutSeconds` just above the green run's measured
-`chainsaw/apply` time: a shorter one fails whatever you mutated. Check the failure is the Ready assertion: the
-error line names `((conditions[?type == 'Ready'])[0])`. The diff's `status: {}` is not the real status. Make
-sure the failure isn't a credential error, then restore the mutated file from its copy, not from git
-(`control-plane-project-charter/references/charter/tdd.md`), and restore the timeout.
+`chainsaw/apply` time: a shorter one fails whatever you mutated. Check the failure is the assertion you aimed at:
+the error line names its condition type, `((conditions[?type == 'Ready'])[0])` for `Ready`. The diff's
+`status: {}` is not the real status. Make sure the failure isn't a credential error, then restore the mutated
+file from its copy, not from git (`control-plane-project-charter/references/charter/tdd.md`), and restore the
+timeout.
 
 ## What an E2ETest cannot assert
 
-An `E2ETest` checks one thing: each condition type in `defaultConditions` (normally `Ready`) is `True` on
-each object in `spec.manifests`. It cannot assert a status field such as `status.vpcId`, a condition's reason
-or message, or anything on a composed resource; `assertResources` exists only on `CompositionTest`, which is
-render-only. A second `E2ETest` that differs from another only in its name asserts the same `Ready` and adds a
-full control-plane run to every gate. To check a status field or condition, use:
+An `E2ETest` checks one thing: each condition type in `defaultConditions` (`Ready`, and any the function sets
+on the XR) is `True` on each object in `spec.manifests`. It cannot assert a status field such as `status.vpcId`,
+a condition's reason or message, a condition status other than `True`, or anything on a composed resource;
+`assertResources` exists only on `CompositionTest`, which is render-only. A second `E2ETest` that differs from
+another only in its name asserts the same conditions and adds a full control-plane run to every gate. To check
+a status field or a condition's details on the XR, use:
 
 1. a `CompositionTest` whose `observedResources` mock the provider's status, asserting the composite's `status`,
    which proves status derivation;

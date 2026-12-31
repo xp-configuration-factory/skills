@@ -189,12 +189,15 @@ to every expectation and there is one expectation per entry of the exact `resour
 defaults, credentials per target, the ProviderConfig the test creates, a Go template, and what
 counts as an e2e RED.
 
-- `defaultConditions` lists condition types (`Ready`), never expressions or status paths.
-- An `E2ETest` cannot assert a status field or a status condition: it waits only for the
-  `defaultConditions` types (`Ready`). To check a status value, use an `observedResources`
-  CompositionTest or a unit test; a value read back during an e2e run is report evidence, not an
-  assertion ([e2e.md](references/e2e.md#what-an-e2etest-cannot-assert)). Do not search the
-  `up` binary or the web for another mechanism.
+- `defaultConditions` lists condition types, never expressions or status paths: `Ready`, and a
+  type the composition's function sets on the XR when the XR can be Ready without having done its
+  job ([e2e.md](references/e2e.md#defaultconditions-lists-condition-types-not-expressions)).
+- An `E2ETest` asserts only that those types are `True` on every object in `manifests`. It cannot
+  assert a status field, a condition's reason or message, or a condition status other than `True`.
+  To check one of those, use an `observedResources` CompositionTest or a unit test; a value read
+  back during an e2e run is report evidence, not an assertion
+  ([e2e.md](references/e2e.md#what-an-e2etest-cannot-assert)). Do not search the `up` binary or
+  the web for another mechanism.
 - Set `timeoutSeconds` explicitly, sized to what you provision. Credentials depend on the
   target: `source: Upbound` works only on a Spaces control plane.
 - `extraResources` creates the ProviderConfig: by default a `ClusterProviderConfig` named
