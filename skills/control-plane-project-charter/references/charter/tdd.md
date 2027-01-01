@@ -57,10 +57,10 @@ has nothing to revert to. The copy is the file exactly as it was before the muta
 is committed, modified or untracked. `git stash` doesn't help either: it takes the uncommitted
 code out of the tree you are testing.
 
-Don't revert by editing back: `up test run`, like `up project build`,
-`up test generate` and `up dep add`, rewrites `upbound.yaml` whenever it has a dependency and
-drops its comments (author-configuration-package, Phase 4), so a mutation commented out there
-cannot be found again.
+Don't revert by editing back, least of all in `upbound.yaml`: when `up` rewrites that file it
+drops the comments, so a mutation commented out there cannot be found again. up v0.55.0 does so on
+every `up test run` of a project with a dependency, v0.56.0 only in the cases
+author-configuration-package lists (Phase 4).
 
 **The mutation is the regression the test exists to catch**, never an edit of the expected
 value, which turns any test red. Report it and the tests it turned red. A mutation that leaves

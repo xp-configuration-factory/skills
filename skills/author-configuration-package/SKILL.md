@@ -277,14 +277,17 @@ package name.
 - **Always pass a constraint that caps the major:** `up dep add '<ref>:>=v2.0.0, <v3.0.0'`
   (accepted by up v0.55.0). A bare `<ref>` records `version: '>=v0.0.0'`, and `'>=v2.0.0'`
   alone still accepts any later major.
-- **The CLI rewrites `upbound.yaml`.** When there is at least one dependency, `up dep add`,
-  `up project build`, `up test run` and `up test generate` re-serialise it on every run, even
-  when nothing changed. Comments are stripped, keys are sorted, sequences are un-indented, and
-  legacy `function:`/`provider:` entries become `apiVersion/kind/package` (up v0.55.0). Put the
-  reason for a constraint in the README, not in a comment. Expect `upbound.yaml` in `git diff`
-  after a build or a test run, but before attributing that diff to the CLI, confirm it is
-  formatting only: no dependency or version constraint changed, other than the legacy-entry
-  rewrite above (the same package and constraint, in the new shape).
+- **`up dep add`, `up project build`, `up test run` and `up test generate` rewrite
+  `upbound.yaml`**: they strip comments, sort keys, un-indent sequences and convert legacy
+  `function:`/`provider:` entries to `apiVersion/kind/package`.
+  - up v0.56.0: only when `up dep add` changes a dependency, or one of them finds a legacy
+    entry. Each converts all.
+  - up v0.55.0: on every run, if there is a dependency. `up dep add` converts only the entry of
+    the package it adds, the others convert all.
+
+  Put the reason for a constraint in the README, not a comment. Before attributing a diff to
+  the CLI, check it is formatting only: each dependency keeps its package and constraint,
+  except one you added or changed.
 - **External pipeline functions must be declared dependencies.** Embedded functions (built from
   `functions/`) are wired automatically. An external `functionRef` (its dependency's
   `<org>-<repo>`: `crossplane-contrib-function-patch-and-transform`) missing from `dependsOn` or
