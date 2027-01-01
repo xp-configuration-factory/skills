@@ -111,10 +111,14 @@ up test run "tests/test-*"
 
 1. Hand the [verification brief](#verification-brief) to a sub-agent: the build and every
    composition test.
-2. Run `plan-v2-migration` Phase 4's legacy-group grep over `apis/ examples/ functions/ tests/`:
-   it finds nothing (a `Usage`'s `of`/`by`, example `ProviderConfig`s and dashboards included).
-   A test that asserts a legacy value is a hit to fix, not a pass. Then render one example and
-   read it:
+2. Run two greps of `plan-v2-migration`; a test that asserts a legacy value is a hit to fix, not
+   a pass:
+   - the legacy-group grep (its `SKILL.md`, Phase 4) finds nothing, except hits the plan lists as
+     staying;
+   - the `Usage` grep (its `breaking-changes.md`, "References to a legacy kind") finds only hits
+     that stay by the list there: no `Usage`, no `v1alpha1` `EnvironmentConfig`, and no kind of
+     that group that a function composes directly.
+3. Render one example and read it:
 
    ```bash
    up composition render apis/<r>/composition.yaml examples/<example>.yaml --xrd apis/<r>/definition.yaml
@@ -125,7 +129,7 @@ up test run "tests/test-*"
    mapped `deletionPolicy`) or the language's models materialize a CRD default
    (`control-plane-project-charter/references/charter/v2-resources.md`) —
    `control-plane-project-charter` §5.
-3. E2E tests create cloud resources and take long (durations: `e2e-test-configuration`). Run
+4. E2E tests create cloud resources and take long (durations: `e2e-test-configuration`). Run
    them only with the user's go-ahead, through the [E2E brief](#e2e-brief); otherwise the
    summary says "not run".
 

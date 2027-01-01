@@ -42,9 +42,8 @@ grep -rl 'kind: CompositeResourceDefinition' apis/ | xargs grep -l 'apiextension
 ```
 
 The second command lists the XRDs still on v1, filtering on the kind because Compositions are
-`apiextensions.crossplane.io/v1` in both versions. Functions, examples and tests can lag behind
-both: run Phase 4's legacy-group grep over its whole scope too. If nothing is v1 —
-`upbound.yaml`, XRDs, or any legacy group that grep finds — report that and stop. If the
+`apiextensions.crossplane.io/v1` in both versions. Functions, examples and tests can lag behind:
+run Phase 4's legacy-group and `Usage` greps too. If nothing is v1, report that and stop. If the
 project is partly migrated, plan only what is left and say so.
 
 ## Phase 2: Map the project
@@ -99,19 +98,16 @@ yq '[.spec.mode, .spec.writeConnectionSecretsToNamespace, .spec.publishConnectio
 # Examples
 yq '[.kind, .metadata.namespace, .spec.compositionSelector, .spec.compositionRef, .spec.writeConnectionSecretToRef]' examples/<file>.yaml
 
-# Everywhere a legacy provider group or model path can be written, in any language
-grep -rnE '(aws|azure|gcp)\.upbound\.io|io[./]upbound[./](aws|azure|gcp)[./]|(kubernetes|helm|grafana)\.crossplane\.io|io[./]crossplane[./](kubernetes|helm)[./]' apis/ examples/ functions/ tests/
-# Functions and tests: the fields whose v2 meaning differs
+# Legacy groups and model paths, in any language
+grep -rnE '(aws|azure|gcp)\\*\.upbound\\*\.io|io[./]upbound[./](aws|azure|gcp)\b|(kubernetes|helm|grafana)\\*\.crossplane\\*\.io|io[./]crossplane[./](kubernetes|helm|grafana)\b' apis/ examples/ functions/ tests/
+# The fields whose v2 meaning differs
 grep -rniE 'deletionPolicy|providerConfigRef|managementPolicies|[Ss]ecretRef|namespace\s*[:=]' functions/ tests/
 grep -rniE 'connection_?details|writeConnectionSecret' functions/ tests/
 ```
 
-The first grep matches the legacy forms only (`ec2.aws.upbound.io`, Python
-`models.io.upbound.aws`, Go `io/upbound/aws/`); extend it for any other provider the project
-uses. It also finds the groups that are not composed managed resources: a `Usage`'s `of` and
-`by`, RBAC rules, example `ProviderConfig`s, dashboards. Each hit is a change to plan, and a
-test or example that asserts the legacy value is the defect, not the proof
-([References to a legacy kind](references/breaking-changes.md#references-to-a-legacy-kind)).
+The first grep matches legacy forms only; extend it for other providers the project uses.
+Plan a change for each hit, and run the `Usage` grep of
+[References to a legacy kind](references/breaking-changes.md#references-to-a-legacy-kind).
 Judge each hit of the field grep: a reference naming `default` goes, one naming another
 config stays, a `deletionPolicy` parameter gets mapped.
 
@@ -129,8 +125,7 @@ take the default and record it in the plan as an assumption.
 
 ## Phase 6: Write the plan
 
-Write `.agents/plans/CROSSPLANE_V2_MIGRATION.md` (overwrite an existing one only if the user
-chose to replace it in Phase 1) from
+Write `.agents/plans/CROSSPLANE_V2_MIGRATION.md` (if one exists, Phase 1 decides) from
 [checklist-template.md](references/checklist-template.md): real file paths, the target version
 for every dependency, and, for stage 5, which tests cover each function and what each test
 should fail on before its function is migrated. A stage that does not apply keeps its heading with

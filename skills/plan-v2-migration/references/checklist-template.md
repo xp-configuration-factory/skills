@@ -49,6 +49,7 @@ Tick each item (`[x]`) when it is done. `execute-v2-migration` resumes at the fi
 - [ ] [Remove `writeConnectionSecretsToNamespace`]
 - [ ] [Kind renamed only] `compositeTypeRef.kind: [NewKind]`
 - [ ] [`mode: Resources`] blocker: convert to a function pipeline first
+- [ ] [A step's input names `EnvironmentConfig` in `v1alpha1`] `v1beta1`
 
 ## Stage 4: Examples
 
@@ -58,7 +59,8 @@ Tick each item (`[x]`) when it is done. `execute-v2-migration` resumes at the fi
 - [ ] [`compositionSelector` | `compositionRef` | …] under `spec.crossplane`
 - [ ] [Remove `writeConnectionSecretToRef`]
 - [ ] [Claim example] becomes an XR of `[Kind]`
-- [ ] [`ProviderConfig` or other object naming a legacy group] move it
+- [ ] [`ProviderConfig`, `Usage`, `v1alpha1` `EnvironmentConfig` or other object naming a legacy
+      group or version] move it
       ([References to a legacy kind](breaking-changes.md#references-to-a-legacy-kind))
 
 ## Stage 5: Tests, then functions
@@ -69,12 +71,15 @@ against the unmigrated function, then migrate the function until they pass.
 ### 5.[n] Function `functions/[name]` ([language]), covered by [tests]
 
 - [ ] Tests (`author-tests`): [per test: XR namespace and `spec.crossplane`; expected
-      `[group].m.[…]/[version]`; imports; connection Secret via `observedResources`, and
-      `writeConnectionSecretToRef` on each resource it reads details from].
+      `[group].m.[…]/[version]`, `protection.crossplane.io/v1beta1` for a `Usage`; imports;
+      connection Secret via `observedResources`, and `writeConnectionSecretToRef` on each
+      resource it reads details from].
       `up test run "tests/[test]"` fails on [the v2 difference it should name]
 - [ ] Function (`author-composition`): [imports → `.m.`; providerConfigRef: delete | keep
       `{kind: ClusterProviderConfig, name: [n]}`; deletionPolicy: delete | map the parameter;
-      secret refs: drop `namespace`; connection Secret]. `up test run "tests/test-*"` passes
+      secret refs: drop `namespace`; connection Secret; `Usage`: its own group and its
+      `of`/`by`; `EnvironmentConfig`: request `v1beta1`, compose it only in an `Object`].
+      `up test run "tests/test-*"` passes
 - [ ] [No test covers [behaviour]] prove it by mutation
       (`control-plane-project-charter/references/charter/tdd.md`)
 
@@ -94,8 +99,10 @@ against the unmigrated function, then migrate the function until they pass.
 ## Stage 7: Verification
 
 - [ ] `verify-configuration`: `up project build` and every composition test pass
-- [ ] Phase 4's legacy-group grep over `apis/ examples/ functions/ tests/` finds nothing: a
-      `Usage`'s `of`/`by`, `ProviderConfig`s, RBAC rules and dashboards included
+- [ ] The legacy-group grep (`plan-v2-migration` Phase 4) finds nothing [but: hits that stay,
+      with why], and the `Usage` grep only hits that stay by
+      [References to a legacy kind](breaking-changes.md#references-to-a-legacy-kind): no `Usage`, no
+      `v1alpha1` `EnvironmentConfig`, no kind of that group that a function composes directly
 - [ ] Render one example: no legacy provider group; managed resources carry `forProvider` only,
       unless the project's spec, API or models set more (charter `v2-resources.md`)
 - [ ] E2E tests (`e2e-test-configuration`): create cloud resources, so only with the user's

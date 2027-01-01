@@ -43,11 +43,11 @@ interactive; unattended, take the default named at each point and state it in th
 ## Stage 0: Pre-flight
 
 Check the worktree state and whether `migrate-to-v2` exists locally or on the remote first. If it
-does, switch to it (check it out if it is local, track it if it is only on the remote) before
-anything else: the plan and its ticks may exist only there. Then check that the plan exists and
-the project is still v1 where the plan says so (commands:
-[phases.md](references/phases.md#stage-0-pre-flight)). Take the languages from the plan, or detect
-them with `control-plane-project-charter/references/languages/README.md`, and read the language file.
+does, switch to it at once (track it if only on the remote): the plan and its ticks may exist
+only there. Then check that the plan exists and the project is still v1 where the plan says so
+(commands: [phases.md](references/phases.md#stage-0-pre-flight)). Take the languages from the
+plan, or detect them with `control-plane-project-charter/references/languages/README.md`, and read
+the language file.
 
 | Point | Interactive | Unattended |
 |---|---|---|
@@ -56,8 +56,8 @@ them with `control-plane-project-charter/references/languages/README.md`, and re
 | `migrate-to-v2` exists, locally or on the remote | ask: continue on it | continue on it with `continue` semantics, and say so |
 
 If the branch did not exist, create it after the go-ahead, whichever stages were asked for, and
-before the first one runs. Tick the plan's branch item. It happens here, not in stage 1, because a
-run of `2 3 4` skips stage 1 and would otherwise edit `main`.
+before the first one runs. Tick the plan's branch item. Stage 1 is too late: a run of
+`2 3 4` skips it and would edit `main`.
 
 ## Stage 1: Prepare
 
@@ -94,15 +94,14 @@ and report.
 
 ## Stage 7: Verification
 
-The build and every composition test through `verify-configuration`; then the legacy-group grep
-of `plan-v2-migration` Phase 4 over `apis/ examples/ functions/ tests/`, which must find
-nothing; then render one example and read it. **Checkpoint:** all composition tests pass and
-the grep finds nothing. If not, stop: no E2E, report the failures, resume with `continue`
-after the fix.
+The build and every composition test through `verify-configuration`, then both legacy greps, then
+read one rendered example ([phases.md](references/phases.md#stage-7-verification)).
+**Checkpoint:** all composition tests and both greps pass. If not, stop: no E2E, report the
+failures, resume with `continue` after the fix.
 
 E2E tests create cloud resources. Interactive: ask once whether to run them and on which target
-(local kind or a Space group). Unattended: do not run them unless the request that started you
-said to and named the target; otherwise report them as not run.
+(local kind or a Space group). Unattended: run them only if the request that started you said to
+and named the target; else report them as not run.
 
 ## Stage 8: Documentation
 

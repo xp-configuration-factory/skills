@@ -32,7 +32,9 @@ composed resource are `control-plane-project-charter` §5; this file maps v1 ont
 | `defaultCompositeDeletePolicy` | allowed | accepted, deprecated | [XRD](#xrd) |
 | XR Kind (`XNetwork`) | X prefix by convention | unchanged by default | [Kind and the X prefix](#kind-and-the-x-prefix) |
 | Managed resource `apiVersion` | `ec2.aws.upbound.io/v1beta1` | `ec2.aws.m.upbound.io/v1beta1` | [Provider API groups](#provider-api-groups) |
-| A `Usage`'s `of`/`by`, RBAC rules, example `ProviderConfig`s, dashboards | name the legacy group | name the `.m.` group | [References to a legacy kind](#references-to-a-legacy-kind) |
+| `Usage` | `apiextensions.crossplane.io/v1beta1`, cluster-scoped | `protection.crossplane.io/v1beta1`, namespaced; `of`/`by` name the `.m.` group | [References to a legacy kind](#references-to-a-legacy-kind) |
+| `EnvironmentConfig` | `apiextensions.crossplane.io/v1alpha1` or `v1beta1` | `v1beta1` only; a namespaced XR can't compose it | [References to a legacy kind](#references-to-a-legacy-kind) |
+| RBAC rules, example `ProviderConfig`s, dashboards | name the legacy group | name the `.m.` group | [References to a legacy kind](#references-to-a-legacy-kind) |
 | `deletionPolicy` | `Delete` / `Orphan` | no such field | [deletionPolicy](#deletionpolicy) |
 | `providerConfigRef` | `{name: default}` → cluster-scoped `ProviderConfig` | omitted, or a `kind` naming an object that exists | [providerConfigRef](#providerconfigref) |
 | Secret references | `name` + `namespace` | no `namespace`: the resource's own | [Secret references](#secret-references) |
@@ -167,44 +169,84 @@ these names a legacy kind and moves with the resource it refers to:
 
 | Reference | Where | Legacy value |
 |---|---|---|
-| `Usage` `spec.of` / `spec.by`: `apiVersion` and `kind` | composed by a function, or in an example | `helm.crossplane.io/v1beta1` `Release` |
-| a `Usage`'s `resourceSelector` | beside its `apiVersion` and `kind` | `helm.crossplane.io/v1beta1` `Release`: the selector lists that kind |
+| `Usage` `spec.of` / `spec.by`, with a `resourceRef` or a `resourceSelector` | composed by a function, or in an example | `helm.crossplane.io/v1beta1` `Release` |
 | RBAC `rules[].apiGroups` | a `Role` or `ClusterRole` in the project | `helm.crossplane.io` |
 | a `ProviderConfig` | `examples/` | `gcp.upbound.io/v1beta1`: cluster-scoped |
 | dashboard queries, variables and alert rules over provider metrics | example data | `ec2.aws.upbound.io` as a label value |
 
-A legacy value in one of these matches nothing, and nothing fails at build time: schema
-validation accepts any `apiVersion` string. A `Usage` whose `by` names `helm.crossplane.io/v1beta1`
-`Release` looks up a legacy Release that the migrated composition no longer creates. The Usage
-never becomes `Available` (a `cannot get using` event), and when the Usage is composed, a `by`
-that isn't found at deletion counts as already gone: the deletion ordering the Usage provided
-stops.
+**A `Usage` also changes its own group.** The v1 kind, `apiextensions.crossplane.io/v1beta1` (or
+`v1alpha1`) `Usage`, is cluster-scoped. Crossplane v2 still serves it, deprecated, but a
+namespaced XR that composes it fails to reconcile: `cannot apply cluster scoped composed
+resource …`. Its successor is the namespaced `protection.crossplane.io/v1beta1` `Usage`:
 
 ```yaml
-spec:
+apiVersion: protection.crossplane.io/v1beta1    # v1: apiextensions.crossplane.io/v1beta1
+kind: Usage
+spec:                                           # the v1 fields carry over
   of:
-    apiVersion: eks.aws.m.upbound.io/v1beta1
+    apiVersion: eks.aws.m.upbound.io/v1beta1    # v1: eks.aws.upbound.io
     kind: Cluster
     resourceRef: {name: cluster}
   by:
-    apiVersion: helm.crossplane.io/v1beta1      # v1: becomes helm.m.crossplane.io/v1beta1
+    apiVersion: helm.m.crossplane.io/v1beta1    # v1: helm.crossplane.io
     kind: Release
     resourceRef: {name: release}
 ```
+
+A `Usage` in `examples/` also needs a `metadata.namespace`: `by` is looked up there, and so is
+`of` unless its reference names another namespace. The `ClusterUsage` of the same group is for
+cluster-scoped resources, and is cluster-scoped itself: a namespaced XR can't compose it either.
+
+The legacy-group grep (`plan-v2-migration` Phase 4) finds a group of the table wherever it is
+written out, also with escaped dots in a regex (`aws\\.upbound\\.io`). It misses a dashboard query
+that matches on less than the whole group (`.*\\.aws\\.upbound.*`) or writes a dot as `[.]`: read
+the queries for those. It doesn't look for the group of the `Usage` itself. Find that with the
+`Usage` grep:
+
+```bash
+grep -rnE 'apiextensions\.crossplane\.io([^/]|$|/v1[ab])|io[./]crossplane[./]apiextensions\b' apis/ examples/ functions/ tests/
+```
+
+It lists other kinds of that group too. Read the kind of each hit, and plan a change for:
+
+- **a `Usage`**, as above;
+- **an `EnvironmentConfig` in `v1alpha1`**, also where a function or a composition only requests
+  it: v2 serves `v1beta1` alone. Change the version; the fields are the same. Likewise a
+  `CompositionRevision` in `v1beta1` becomes `v1`;
+- **any kind that a function composes directly**, a `v1beta1` `EnvironmentConfig` included. Every
+  kind of this group is cluster-scoped, so a namespaced XR fails on it as on the v1 `Usage`. Only
+  `Usage` has a namespaced successor; wrap another kind in a provider-kubernetes `Object`
+  (`author-composition`'s `patterns.md`, "compose local objects, wrap only remote ones").
+
+The other hits stay, such as a `v1beta1` `EnvironmentConfig` that is an example or that a function
+only reads, or a `ManagedResourceActivationPolicy` in the package.
+
+No build, render or schema validation fails on a legacy group in the places of the table, nor on a
+composed cluster-scoped kind such as the v1 `Usage`. A `Usage` whose own group is right but whose
+`by` still names the legacy `Release` looks for a resource that the migrated composition no longer
+creates. It never becomes `Available`, and the deletion ordering it provided is gone:
+
+- With a `resourceSelector` it never starts to protect `of`. Its event says `cannot resolve
+  selector at "spec.by.resourceSelector"`.
+- With a `resourceRef` its event says `cannot get using`. When the XR is deleted and the legacy
+  CRD is installed, a composed `Usage` takes the `by` it can't find as already deleted, and no
+  longer holds back the deletion of `of`.
+
+When you move them:
 
 - **A test that asserts the legacy value is the defect, not the proof.** Change the expectation
   with the code, in the function's unit test and in the composition test, and take the `.m.`
   group from the provider's CRD, not from the v1 value.
 - **An example `ProviderConfig` follows the `providerConfigRef` that selects it**
-  ([providerConfigRef](#providerconfigref)): a `ClusterProviderConfig` when the resources
+  ([providerConfigRef](#providerconfigref)): a `ClusterProviderConfig` named `default` when the
+  resources omit the reference, a `ClusterProviderConfig` of the referenced name when they
   reference that kind, a namespaced `ProviderConfig` with `metadata.namespace` when they
   reference `ProviderConfig`. Take its fields from the provider's `.m.` CRD, not from the v1
   example.
-- **A provider outside the Upbound families** (for example a Grafana provider) gets `.m.` groups
-  only from the release that adds them: its older releases have none, and there is nothing to
-  move to until the dependency does (`plan-v2-migration` Phase 3).
-- **Find them all with one grep**, `plan-v2-migration` Phase 4's legacy-group grep over
-  `apis/ examples/ functions/ tests/`: it names no kind, so it also finds the references.
+- **A provider without a `.m.` release** (Phase 3 finds none) has nothing to move to. A
+  namespaced XR can't compose its managed resources, which are cluster-scoped: record them in the
+  plan as a blocker, and stage 7 stops on them. A hit that composes nothing, such as dashboard
+  data, stays: list it in the plan as staying, and stage 7 accepts it.
 
 ## deletionPolicy
 
