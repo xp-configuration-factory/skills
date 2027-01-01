@@ -277,18 +277,17 @@ package name.
 - **Always pass a constraint that caps the major:** `up dep add '<ref>:>=v2.0.0, <v3.0.0'`
   (accepted by up v0.55.0). A bare `<ref>` records `version: '>=v0.0.0'`, and `'>=v2.0.0'`
   alone still accepts any later major.
-- **The CLI rewrites `upbound.yaml`, and strips its comments when it does.** Keys are sorted,
-  sequences are un-indented, and legacy `function:`/`provider:` entries become
-  `apiVersion/kind/package`. When `up dep add`, `up project build`, `up test run` and
-  `up test generate` do it depends on the version:
-  - up v0.56.0: only when `up dep add` changes a dependency, or one of the four finds a legacy
-    entry. Otherwise they leave the file as it is.
-  - up v0.55.0: on every run, even when nothing changed, if the project has a dependency.
+- **`up dep add`, `up project build`, `up test run` and `up test generate` rewrite
+  `upbound.yaml`**: they strip comments, sort keys, un-indent sequences and convert legacy
+  `function:`/`provider:` entries to `apiVersion/kind/package`.
+  - up v0.56.0: only when `up dep add` changes a dependency, or one of them finds a legacy
+    entry. Each converts all.
+  - up v0.55.0: on every run, if there is a dependency. `up dep add` converts only the entry of
+    the package it adds, the others convert all.
 
-  With either, put the reason for a constraint in the README, not in a comment. When
-  `upbound.yaml` turns up in `git diff` after a command, confirm the diff is formatting only
-  before attributing it to the CLI: no dependency or version constraint changed, other than the
-  one you added and the legacy-entry rewrite (the same package and constraint, in the new shape).
+  Put the reason for a constraint in the README, not a comment. Before attributing a diff to
+  the CLI, check it is formatting only: each dependency keeps its package and constraint,
+  except one you added or changed.
 - **External pipeline functions must be declared dependencies.** Embedded functions (built from
   `functions/`) are wired automatically. An external `functionRef` (its dependency's
   `<org>-<repo>`: `crossplane-contrib-function-patch-and-transform`) missing from `dependsOn` or
