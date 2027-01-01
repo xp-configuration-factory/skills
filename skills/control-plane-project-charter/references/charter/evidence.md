@@ -94,8 +94,11 @@ after the match, and a mismatch there prints `* <path>: Invalid value`.
 
 `assertResources` ignores what it does not list, so a *surplus* resource is invisible: a
 function that composes a resource it should have skipped leaves the suite green. To close that,
-assert the composite's **`spec.crossplane.resourceRefs`**. It is a list, and lists match
-exactly in length and order, so an unexpected resource fails it:
+assert the composite's **`spec.crossplane.resourceRefs`**, or **`spec.resourceRefs`** when the
+test's `xrdPath` or `xrd` is an `apiextensions.crossplane.io/v1` XRD (without either field the
+render uses the first path; observed with up v0.56.0). It is a list, and lists match exactly in
+length and order (an entry that leaves out `name` pins only `apiVersion` and `kind`), so an
+unexpected resource fails it:
 
 ```
 * spec.crossplane.resourceRefs: Invalid value: [...]: lengths of slices don't match
