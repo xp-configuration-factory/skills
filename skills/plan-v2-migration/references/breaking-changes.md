@@ -10,6 +10,7 @@
 - [Secret references](#secret-references)
 - [Connection secrets](#connection-secrets)
 - [Composition](#composition)
+- [Function dependencies](#function-dependencies)
 - [Examples](#examples)
 - [Tests](#tests)
 - [Directory and function names](#directory-and-function-names)
@@ -40,6 +41,7 @@ composed resource are `control-plane-project-charter` §5; this file maps v1 ont
 | Secret references | `name` + `namespace` | no `namespace`: the resource's own | [Secret references](#secret-references) |
 | XR connection secret | `writeConnectionSecretToRef` on the XR | the function composes a `Secret` | [Connection secrets](#connection-secrets) |
 | Composition | `apiextensions.crossplane.io/v1` | unchanged — there is no v2 Composition | [Composition](#composition) |
+| Functions in `spec.dependsOn` | any version | a version whose code knows the v2 APIs | [Function dependencies](#function-dependencies) |
 | `compositionSelector`, `compositionRef`, … on the XR | `spec.<field>` | `spec.crossplane.<field>` | [Examples](#examples) |
 | Example XRs | cluster-scoped, or a claim | the XRD's Kind, with `metadata.namespace` | [Examples](#examples) |
 
@@ -338,6 +340,42 @@ data:
 - Crossplane v2 removed native patch-and-transform (`mode: Resources`); convert such a
   composition to a function pipeline first (`crossplane beta convert pipeline-composition`,
   Crossplane v1.20 CLI).
+
+## Function dependencies
+
+A function the project installs as a package (`kind: Function` in `spec.dependsOn`) has API
+groups and versions written into its own code. No grep over the project finds them, so check the
+version of each function. Known cases:
+
+| `crossplane-contrib/…` | Before | Under v2 | First good version |
+|---|---|---|---|
+| `function-environment-configs` | v0.3.0 | requests `EnvironmentConfig` in `apiextensions.crossplane.io/v1alpha1`, which v2 doesn't serve: the XR gets `Synced: False` with `no matches for kind "EnvironmentConfig" in version "apiextensions.crossplane.io/v1alpha1"` | v0.3.0 (`v1beta1`) |
+| `function-tag-manager` | v0.5.0 | knows only the legacy provider groups: resources of the `.m.` groups get no tags, and nothing reports it | v0.5.0 |
+| `function-auto-ready` | v0.6.0 | never marks a composed `Secret` ready, such as the one of [Connection secrets](#connection-secrets): the XR never becomes `Ready`, unless the function that composes the Secret marks it | v0.6.0 |
+
+**Any other function:** open its source repository (its marketplace page names it) at the tag of
+the version in use, and search the code, without its tests and examples:
+
+```bash
+grep -rnE --exclude='*_test.*' --exclude-dir='example*' --exclude-dir=tests \
+  'EnvironmentConfig|CompositionRevision|ControllerConfig|StoreConfig|(aws|azure|gcp)\.upbound\.io' .
+```
+
+Read each hit. The function needs a newer version if it requests or composes an API that v2 no
+longer serves (`EnvironmentConfig` in `v1alpha1`, `CompositionRevision` in `v1beta1`,
+`ControllerConfig`, `StoreConfig`), or if it handles resources by a list of provider groups
+without the `.m.` ones. Search the later tags for the first version that is right. If there is
+none, record the function in the plan as a blocker.
+
+- **Exclude the old versions in `spec.dependsOn`**: `>=v0.2.0` still admits v0.2.0.
+- **Tests don't show the first case.** With the old `function-environment-configs`, a composition
+  test passes as long as the `EnvironmentConfig` in its `extraResources` is `v1alpha1`. Move both
+  together: if only one of them is on `v1beta1`, the test fails with `Required environment config
+  "<name>" not found`.
+- **A step's input can ask for the v1 `Usage`**, which is cluster-scoped, so a namespaced XR
+  can't compose it. Remove `usageVersion: v1` (`function-sequencer`) and `enableV1Mode: true`
+  (`function-deletion-protection`) from the Composition; without them both functions create the
+  v2 `Usage`.
 
 ## Examples
 

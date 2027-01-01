@@ -47,6 +47,7 @@ Tick each item (`[x]`) when it is done. `execute-v2-migration` resumes at the fi
 ### 3.[n] `apis/[path]/composition.yaml`
 
 - [ ] [Remove `writeConnectionSecretsToNamespace`]
+- [ ] [A step's input asks for the v1 `Usage`] remove `usageVersion: v1` | `enableV1Mode: true`
 - [ ] [Kind renamed only] `compositeTypeRef.kind: [NewKind]`
 - [ ] [`mode: Resources`] blocker: convert to a function pipeline first
 - [ ] [A step's input names `EnvironmentConfig` in `v1alpha1`] `v1beta1`

@@ -64,7 +64,7 @@ function (`functionRef.name`) and which tests cover which composition.
 ## Phase 3: Check the dependencies
 
 A sub-agent keeps the large marketplace pages out of your context. Hand it this brief and wait
-for its report; if your harness has no sub-agents, follow the brief yourself
+for its report; if you have no sub-agents, follow the brief yourself
 (`control-plane-project-charter` §1).
 
 ```text
@@ -72,12 +72,13 @@ Read upbound.yaml in <project root> and list every entry of spec.dependsOn.
 
 For each provider: note its name and version, then open
 https://marketplace.upbound.io/providers/<org>/<provider>/<version>#managedResources
-and read the "Namespace Scoped (<count>)" figure. A count above 0 serves the .m. API groups.
-If it is 0, find the oldest version whose count is above 0.
+and read the "Namespace Scoped (<count>)" figure. Above 0, it serves the .m. API groups.
+If it is 0, find the oldest version above 0.
 
-For each configuration: find its source repository from its marketplace page and check
-whether its XRDs are apiextensions.crossplane.io/v2 with scope: Namespaced. If not, find a
-version that is.
+For each function: check it as "Function dependencies" in <path of breaking-changes.md> says.
+
+For each configuration: check in its source repository (see its marketplace page) that its
+XRDs are apiextensions.crossplane.io/v2 with scope: Namespaced. If not, find a version that is.
 
 If a page cannot be fetched, say so for that package; never guess a version.
 
@@ -128,8 +129,7 @@ take the default and record it in the plan as an assumption.
 Write `.agents/plans/CROSSPLANE_V2_MIGRATION.md` (if one exists, Phase 1 decides) from
 [checklist-template.md](references/checklist-template.md): real file paths, the target version
 for every dependency, and, for stage 5, which tests cover each function and what each test
-should fail on before its function is migrated. A stage that does not apply keeps its heading with
-`None: <why>`.
+should fail on before its function is migrated.
 
 ## Phase 7: Report
 
