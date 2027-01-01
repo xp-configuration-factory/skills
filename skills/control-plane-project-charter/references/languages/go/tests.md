@@ -37,12 +37,11 @@ Consequences:
 
 **Use typed models for composed-resource expectations**: a misspelt or mis-shaped `forProvider` field does not
 compile, the main thing Go buys you over YAML. Every model field is a pointer with `omitempty`, so only
-what you set is serialised and the assertion stays partial. **Use plain maps for the XR fixture,
-`observedResources` and expectations on the composite:** those are `map[string]interface{}` in the test model
-anyway, and a map lets you write exactly the partial shape you mean (e.g. only `status`, or only
-`spec.crossplane.resourceRefs`). A set field is the only one serialised, so a test ported from KCL
-must set the defaults the KCL models applied (author-tests `refactoring.md`, "Porting tests between
-languages").
+what you set is serialised and the assertion stays partial. So a test ported from KCL must set the defaults
+that the KCL models put into it (author-tests `refactoring.md`, "Porting KCL tests to Go"). **Use plain maps
+for the XR fixture, `observedResources` and expectations on the composite:** those are
+`map[string]interface{}` in the test model anyway, and a map lets you write exactly the partial shape you
+mean (e.g. only `status`, or only `spec.crossplane.resourceRefs`).
 
 A real case from writing the template below: the function and a map-based expectation both wrote
 `versioningConfiguration` as a list, the shape of the old cluster-scoped API. Function and test agreed, so the

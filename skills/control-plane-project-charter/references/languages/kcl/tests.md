@@ -60,7 +60,7 @@ A typed expectation such as `ec2v1beta1.VPC{}` also carries the model's default
 materializes the same default ([`charter/v2-resources.md`](../../charter/v2-resources.md)); to
 test a function in another language from KCL, write the expectation as a plain dict. Porting
 this test to Go drops such defaults unless you set them again (author-tests `refactoring.md`,
-"Porting tests between languages").
+"Porting KCL tests to Go").
 
 ## E2E test
 ```kcl

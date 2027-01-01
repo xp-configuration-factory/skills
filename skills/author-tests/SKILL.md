@@ -29,8 +29,8 @@ syntax in the charter's file for the test language (Phase 1).
 
 - Writing or changing an `E2ETest`: Phase 4.
 - Planning or executing a test refactor: [refactoring.md](references/refactoring.md) (plan into
-  `.agents/tasks/REFACTOR_TESTS.md` without executing, then one item per run), or rewriting tests
-  in another language (same file, "Porting tests between languages").
+  `.agents/tasks/REFACTOR_TESTS.md` without executing, then one item per run), or porting KCL
+  tests to Go (same file).
 - Not here: building the package or running the whole suite as a gate, except Phase 6
   (`verify-configuration`); running E2E tests (`e2e-test-configuration`); implementing
   composition features (`author-composition`).
@@ -148,10 +148,9 @@ Five things make an assertion bite:
   `control-plane-project-charter/references/charter/evidence.md`.
 - **Managed resources in a test follow binding rule 4**, written as the import path in KCL,
   Python and Go and as the `apiVersion` string in YAML. Assert `providerConfigRef` and
-  `managementPolicies` only where the project's spec or API sets them (whether a render keeps
-  a value equal to the model default depends on the language and SDK; see the language file).
-  Porting a KCL test to Go drops the defaults its models applied unless you set them again:
-  [refactoring.md](references/refactoring.md#porting-tests-between-languages).
+  `managementPolicies` only where the project's spec or API sets them (the language file says
+  whether a render keeps a value equal to the model default). A port from KCL to Go keeps what the
+  KCL test asserted (refactoring.md).
 
 ### Asserting absence
 
@@ -178,10 +177,9 @@ web for another way.
 
 ### Asserting a property of every composed resource
 
-When a property applies to *every* composed resource (a label, a policy, a config ref, a
-region), assert it in one test that ranges over all desired resources, not in per-resource
-expectations: those inherit each row's omissions, so a resource that misses it stays green. The
-tier that can range is a function unit test over the desired state (Go sketch:
+Assert such a property (label, policy, config ref, region) in one test that ranges over all desired
+resources, not in per-resource expectations: those inherit each row's omissions, so a resource that
+misses it stays green. The tier that can range is a function unit test over the desired state (Go sketch:
 `control-plane-project-charter/references/languages/go/functions.md`, unit-test template). A
 CompositionTest cannot iterate over the render; it fits only when one helper adds the property
 to every expectation and there is one expectation per entry of the exact `resourceRefs` list.
@@ -234,8 +232,7 @@ Once the suite is green:
 
 ## Success criteria
 
-Checks for you before you report, not a report format (charter §4: report what ran). Test
-authoring is complete when:
+Before you report (no report format; charter §4: report what ran), check that:
 
 - The test language was detected or chosen, and the scaffold generated (or the existing test
   read)
