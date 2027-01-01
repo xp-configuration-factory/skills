@@ -219,14 +219,14 @@ unit-test request built with `Observed` only (checked against v0.5.0).
 
 ## Read objects the function does not compose
 
-A function can't query the cluster. It names what it needs in `rsp.Requirements`, and Crossplane calls it
-again with the answers in the request until the requirements stop changing, at most 6 calls in all. Only the
-last response counts. Example: the cluster's ClusterIssuers, if cert-manager is installed.
+A function doesn't query the cluster itself. It names what it needs in `rsp.Requirements`, and Crossplane
+calls it again with the answers in the request until the requirements stop changing, at most 6 calls in all.
+Only the last response counts. Example: the cluster's ClusterIssuers, if cert-manager is installed.
 
 ```go
-// clusterIssuers asks for the cluster's ClusterIssuers. There are none when
-// cert-manager is not installed. Until answered is true, the function has to
-// return rsp as it is: Crossplane calls it again with the answer.
+// clusterIssuers asks for the cluster's ClusterIssuers. There are none when the
+// cluster does not serve them in version v1. Until answered is true, the function
+// has to return rsp as it is: Crossplane calls it again with the answer.
 func clusterIssuers(req *fnv1.RunFunctionRequest, rsp *fnv1.RunFunctionResponse) (issuers []resource.Required, answered bool, err error) {
 	required, err := request.GetRequiredResources(req)
 	if err != nil {
@@ -246,11 +246,11 @@ func clusterIssuers(req *fnv1.RunFunctionRequest, rsp *fnv1.RunFunctionResponse)
 	if !ok {
 		return nil, false, nil // no key: not asked yet
 	}
-	if len(crds) == 0 || !established(crds[0].Resource) {
+	if len(crds) == 0 || !serves(crds[0].Resource, "v1") {
 		return nil, true, nil // a key with an empty list: asked, and not there
 	}
 
-	// Step 2: the objects, now that the cluster has the kind.
+	// Step 2: the objects, now that the cluster serves this version of the kind.
 	selectors["issuers"] = &fnv1.ResourceSelector{
 		ApiVersion: "cert-manager.io/v1",
 		Kind:       "ClusterIssuer",
@@ -260,14 +260,18 @@ func clusterIssuers(req *fnv1.RunFunctionRequest, rsp *fnv1.RunFunctionResponse)
 	return issuers, ok, nil
 }
 
-func established(crd *unstructured.Unstructured) bool {
+// serves reports whether the CRD is established and serves the version.
+func serves(crd *unstructured.Unstructured, version string) bool {
 	conditions, _, _ := unstructured.NestedSlice(crd.Object, "status", "conditions")
-	for _, c := range conditions {
-		if m, ok := c.(map[string]any); ok && m["type"] == "Established" && m["status"] == "True" {
-			return true
-		}
-	}
-	return false
+	established := slices.ContainsFunc(conditions, func(c any) bool {
+		m, ok := c.(map[string]any)
+		return ok && m["type"] == "Established" && m["status"] == "True"
+	})
+	versions, _, _ := unstructured.NestedSlice(crd.Object, "spec", "versions")
+	return established && slices.ContainsFunc(versions, func(v any) bool {
+		m, ok := v.(map[string]any)
+		return ok && m["name"] == version && m["served"] == true
+	})
 }
 ```
 
@@ -285,14 +289,16 @@ if !answered {
 }
 ```
 
-Imports beyond the template's: `k8s.io/apimachinery/pkg/apis/meta/v1/unstructured`.
+Imports beyond the template's: `slices` and `k8s.io/apimachinery/pkg/apis/meta/v1/unstructured`.
 
 - **"Not there" is an answer; "not asked yet" is a missing key.** `required["x"]` is empty in both cases, so
   read the second value, `ok`. Return Fatal for an absent object only when its key is there: a Fatal result ends
   the calls, so on the first call it would keep the answer from ever coming.
 - **A kind the cluster doesn't have fails the whole pipeline**, by name or by label, and so does a version its
   CRD doesn't serve: `no matches for kind "ClusterIssuer" in version "cert-manager.io/v1"`. That is why step 1
-  asks for the CRD. A kind that every cluster has, such as a ConfigMap, needs only step 2.
+  asks for the CRD, and goes on only if it is `Established` and `spec.versions` has the version of step 2 with
+  `served: true`. Established alone is not enough: the CRD may serve only other versions. A kind that every
+  cluster has, such as a ConfigMap, needs only step 2.
 - **Every response repeats every selector.** Crossplane answers only what the last response asked for. If step 2
   drops `issuer-crd`, the next call has lost it and asks again, and the pipeline fails with
   `requirements didn't stabilize after the maximum number of iterations (5)`.
@@ -302,18 +308,22 @@ Imports beyond the template's: `k8s.io/apimachinery/pkg/apis/meta/v1/unstructure
 - **To select all objects, set `MatchLabels` without labels.** Without a `Match`, v2.0.3 fails with
   `unsupported required resource selector type`; v2.3.1 and v2.5.0 return all. For a namespaced kind,
   `Namespace: ptr.To(ns)` picks the namespace; a lookup by name needs it.
-- **Crossplane needs permission to read the kind.** It has it for CRDs, and for the kinds of installed providers
-  and XRDs. For another group, such as `cert-manager.io`, add a ClusterRole with the label
+- **Crossplane needs permission to read the kind.** Its ClusterRole covers CRDs, Secrets, ConfigMaps,
+  Services, ServiceAccounts and Deployments, and the kinds of installed providers and XRDs, but not every core
+  kind. For a ClusterIssuer or a Namespace, for example, add a ClusterRole with the label
   `rbac.crossplane.io/aggregate-to-crossplane: "true"` and the verbs `get`, `list` and `watch`, for a lookup by
   name too: Crossplane reads through a cache that lists and watches the kind. Without them the pipeline fails
   with `failed waiting for *unstructured.Unstructured Informer to sync`.
 
 **What a test shows.** In a CompositionTest the answers come from `spec.extraResources`: put the CRD there, with
-its `Established` condition, and the objects. `up test run --function-logs` writes the function's log, with one
-`Running function` line per call: 2 without the CRD, 3 with it (`up` v0.56.0). A render does not show a kind or
-a permission that is missing: it answers as if there were no objects, so a function that skips step 1 passes. In
-a unit test, set `RequiredResources` on the request: no key for "not asked yet", `"issuer-crd": {}` for "not
-there".
+its `spec.versions` and its `Established` condition, and the objects. `up test run --function-logs` writes the
+function's log, with one `Running function` line per call: 2 without the CRD, 3 with it (`up` v0.56.0).
+
+A render does not show a kind, a version or a permission that is missing: it answers as if there were no
+objects, so a function that skips step 1, or its check of the version, passes. Show that check in a unit test:
+with a CRD in `RequiredResources` that is Established and serves only another version,
+`rsp.GetRequirements().GetResources()` must not have the key `issuers`. There, no key in `RequiredResources`
+means "not asked yet", and `"issuer-crd": {}` means "not there".
 
 ## Unit-test template: the fast tier (`functions/<n>/fn_test.go`)
 
@@ -478,6 +488,6 @@ does: it passes, and disabling the Fatal branch turns all three checks red.
 |---|---|
 | `go build ./...` in `functions/<n>/` | writes `./<n>`, about 55 MB, and `git add functions/<n>` commits it |
 | `composed.From(model)` or `resource.AsStruct(x)` with a model or an `any` | compile or vet error: `does not implement runtime.Object (missing method DeepCopyObject)` |
-| Ask for a kind the cluster may not have without asking for its CRD first | tests pass; on that cluster the pipeline fails with `no matches for kind` ([why](#read-objects-the-function-does-not-compose)) |
+| Ask for a kind, or a version of it, that the cluster may not serve without checking its CRD first | tests pass; on that cluster the pipeline fails with `no matches for kind` ([why](#read-objects-the-function-does-not-compose)) |
 | Import the non-`.m.` model in a v2 project | compiles; the rendered resource carries the cluster-scoped `apiVersion` |
 | Pass a model constant as a `string` | `cannot use … (constant of string type …) as string value`: the constants are typed, use `string(c)` |
