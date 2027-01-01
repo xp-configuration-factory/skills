@@ -60,8 +60,10 @@ _sanitizeLabels = lambda tags: {str:str} -> {str:str} {
 # user's value, so [] becomes the whole default. Read those from oxr.spec (pitfalls.md).
 _oxrMeta = myxrd.MyResource.metadata{**oxr.metadata}
 # Without spec.crossplane: with observedResources in a test, its resourceRefs don't fit the model of
-# a namespaced XR (pitfalls.md). Read it from the untyped oxr if you ever need it.
-_oxrSpec = myxrd.MyResource.spec{**oxr.spec | {crossplane = Undefined}}
+# a namespaced XR (pitfalls.md). Read it from the untyped oxr if you ever need it. Filter the
+# key out: `| {crossplane = Undefined}` doesn't compile for a v1 or LegacyCluster XRD, whose model
+# has no such field.
+_oxrSpec = myxrd.MyResource.spec{**{k: v for k, v in oxr.spec if k != "crossplane"}}
 
 # One config object for every module: fewer signatures, one place to change.
 _config = {
